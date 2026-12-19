@@ -1,6 +1,7 @@
 """DataUpdateCoordinator for 4HEAT Lite."""
 
 import logging
+import time
 from datetime import timedelta
 
 from homeassistant.core import HomeAssistant
@@ -8,9 +9,12 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import FourHeatLiteApi
 from .const import (
+    COMMAND_FAST_SECONDS,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     FAN_POLL_EVERY,
+    IDLE_SCAN_INTERVAL,
+    IDLE_STATES,
     MAX_STALE_POLLS,
     PROXY_POLL_INTERVAL,
 )
@@ -26,6 +30,8 @@ class FourHeatLiteCoordinator(DataUpdateCoordinator):
         self._failed_polls = 0
         self._fans: dict = {}
         self._fan_polls_left = 0
+        self._proxy_mode = False
+        self._fast_until = 0.0
         super().__init__(
             hass,
             _LOGGER,
@@ -36,7 +42,25 @@ class FourHeatLiteCoordinator(DataUpdateCoordinator):
     def set_proxy_mode(self, enabled: bool) -> None:
         """Switch to longer poll interval when proxy provides real-time data."""
         if enabled:
+            self._proxy_mode = True
             self.update_interval = timedelta(seconds=PROXY_POLL_INTERVAL)
+
+    def poll_fast(self) -> None:
+        """Poll every minute for a while: the stove was just told to start."""
+        self._fast_until = time.monotonic() + COMMAND_FAST_SECONDS
+        self._pace(None)
+
+    def _pace(self, state: int | None) -> None:
+        """Poll every minute with the fire on, every few minutes with it out."""
+        if self._proxy_mode:
+            return
+        idle = state in IDLE_STATES and time.monotonic() >= self._fast_until
+        interval = timedelta(
+            seconds=IDLE_SCAN_INTERVAL if idle else DEFAULT_SCAN_INTERVAL
+        )
+        if interval != self.update_interval:
+            _LOGGER.debug("Polling every %s (state %s)", interval, state)
+            self.update_interval = interval
 
     def push_data(self, data: dict) -> None:
         """Inject sensor data from proxy store endpoint."""
@@ -92,4 +116,5 @@ class FourHeatLiteCoordinator(DataUpdateCoordinator):
         data.update(self._fans)
         fan_setting = await self.hass.async_add_executor_job(self.api.query_fan_setting)
         data.update(fan_setting)
+        self._pace(data.get("state"))
         return data

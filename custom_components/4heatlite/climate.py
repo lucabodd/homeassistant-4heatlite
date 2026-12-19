@@ -138,6 +138,7 @@ class StoveClimate(CoordinatorEntity, ClimateEntity):
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         if hvac_mode == HVACMode.HEAT:
+            self.coordinator.poll_fast()
             await self._send_command(FourHeatLiteApi.build_on_command(), "ON")
         else:
             await self._send_command(FourHeatLiteApi.build_off_command(), "OFF")

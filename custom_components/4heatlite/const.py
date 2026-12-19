@@ -37,8 +37,16 @@ MAX_STALE_POLLS = 2
 WHOLE_DEGREE_MAX_RAW = 100
 
 # The module takes one connection at a time and its local server has hung
-# (pings fine, port 80 refused until power-cycled): poll gently
+# (pings fine, port 80 refused until power-cycled): poll gently, and only
+# every few minutes while the fire is out
 DEFAULT_SCAN_INTERVAL = 60
+IDLE_SCAN_INTERVAL = 300
+# Fire out, and only the panel or a command changes that: OFF, and Block
+# (an alarm, reset on the panel)
+IDLE_STATES = (0, 9)
+# After an ON command, poll every minute this long even if the stove still
+# reads OFF
+COMMAND_FAST_SECONDS = 600
 # Fan levels hardly ever change and cost a connection each: read them
 # every this many polls
 FAN_POLL_EVERY = 10
