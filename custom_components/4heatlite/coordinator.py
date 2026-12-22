@@ -107,6 +107,8 @@ class FourHeatLiteCoordinator(DataUpdateCoordinator):
                 return self.data
             raise UpdateFailed("Failed to query 4HEAT Lite module")
         self._failed_polls = 0
+        if data.get("state") not in IDLE_STATES:
+            data.update(await self.hass.async_add_executor_job(self.api.query_auger))
         if config:
             data.update(config)
         if self._fan_polls_left <= 0 or not self._fans:

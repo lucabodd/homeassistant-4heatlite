@@ -8,7 +8,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_NAME, UnitOfTemperature
+from homeassistant.const import CONF_NAME, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -196,6 +196,15 @@ REGISTER_SENSOR_DEFS = [
         "name": "Airflow",
         "icon": "mdi:fan",
         "state_class": SensorStateClass.MEASUREMENT,
+    },
+    {
+        "key": "auger_on_time",
+        "name": "Auger On Time",
+        "device_class": SensorDeviceClass.DURATION,
+        "unit": UnitOfTime.SECONDS,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "precision": 1,
+        "icon": "mdi:screw-lag",
     },
     {
         "key": "heating_fan_power",

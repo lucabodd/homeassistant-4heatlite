@@ -7,12 +7,14 @@ import threading
 import time
 
 from .const import (
+    AUGER_MAX_MISSES,
     BAND_NAMES,
     DAY_NAMES,
     DAY_OFFSETS,
     FAN_REGISTERS,
     MINUTES_PER_DAY,
     QUERY_AIRFLOW,
+    QUERY_AUGER,
     QUERY_CONFIG,
     QUERY_EXHAUST,
     QUERY_RETRIES,
@@ -20,6 +22,7 @@ from .const import (
     QUERY_SCHEDULE,
     QUERY_SENSORS,
     REGISTER_AIRFLOW,
+    REGISTER_AUGER,
     REGISTER_EXHAUST,
     REGISTER_POWER,
     REGISTER_SENSORS,
@@ -59,6 +62,7 @@ class FourHeatLiteApi:
         # last record read per register: on whole-degree stoves a write must send
         # the record back whole, or the module keeps it and the board never sees it
         self._records: dict[str, str] = {}
+        self._auger_misses = 0
 
     def _send(self, command: str) -> list:
         """Send a JSON command and return the parsed response.
@@ -92,7 +96,11 @@ class FourHeatLiteApi:
             return None
 
     def _query(
-        self, command: str, min_hex_len: int = 4, register: str | None = None
+        self,
+        command: str,
+        min_hex_len: int = 4,
+        register: str | None = None,
+        retries: int = QUERY_RETRIES,
     ) -> str | None:
         """Send a 2WC query and return hex payload, or None on failure.
 
@@ -101,7 +109,7 @@ class FourHeatLiteApi:
         some modules answer a single-register read with their whole cache,
         and the requested record is picked out of it.
         """
-        for attempt in range(QUERY_RETRIES + 1):
+        for attempt in range(retries + 1):
             if attempt:
                 time.sleep(QUERY_RETRY_DELAY)
             try:
@@ -126,7 +134,7 @@ class FourHeatLiteApi:
             _LOGGER.debug("Register %s not in response: %s", register, response)
 
         _LOGGER.warning(
-            "Query %s failed after %d attempts", command, QUERY_RETRIES + 1
+            "Query %s failed after %d attempts", command, retries + 1
         )
         return None
 
@@ -169,6 +177,23 @@ class FourHeatLiteApi:
         if hexdata:
             data["airflow"] = self._decode_register(hexdata)[0]
         return data
+
+    def query_auger(self) -> dict:
+        """Query the auger on-time (12/ffe7), only worth it with the fire on.
+
+        Byte 10 of the record is the number of decimals.
+        """
+        if self._auger_misses >= AUGER_MAX_MISSES:
+            return {}
+        hexdata = self._query(
+            QUERY_AUGER, min_hex_len=22, register=REGISTER_AUGER, retries=0
+        )
+        if not hexdata:
+            self._auger_misses += 1
+            return {}
+        self._auger_misses = 0
+        value = self._decode_register(hexdata)[0]
+        return {"auger_on_time": value / 10 ** int(hexdata[20:22], 16)}
 
     def query_config(self) -> dict | None:
         """Query target temp (12/005a) and power (0e/016c).

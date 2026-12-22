@@ -19,6 +19,13 @@ REGISTER_EXHAUST = "12ffff"
 # flue fan and raises Er17/Er41/Er42 when it cannot (Ferlux Iris)
 QUERY_AIRFLOW = '["2WC","1","0312ffed"]'
 REGISTER_AIRFLOW = "12ffed"
+# Auger on-time in seconds, «Co» in the panel's info menu, one decimal
+# (Ferlux Iris: 34 with the panel on 3.40)
+QUERY_AUGER = '["2WC","1","0312ffe7"]'
+REGISTER_AUGER = "12ffe7"
+# Not every board has it, and asking for registers it doesn't know can jam the
+# module: one try per poll, and none after this many misses in a row
+AUGER_MAX_MISSES = 5
 # Fan levels the 4HEAT filemap declares, polled over TCP: data key -> 0e register.
 # On a Ferlux the panel's fan setting is not among them (see CONF_FAN_REGISTER).
 FAN_REGISTERS = {
